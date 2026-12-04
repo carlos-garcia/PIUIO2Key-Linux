@@ -1,6 +1,6 @@
 # Maintainer: carlos-garcia <carlos.garcia83@gmail.com>
 pkgname=piuio2key
-pkgver=1.1.1
+pkgver=1.2.0
 pkgrel=1
 pkgdesc="PIU IO Bridge - Maps PIUIO/LXIO arcade inputs to keyboard events"
 arch=('any')
