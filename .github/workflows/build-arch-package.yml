@@ -33,7 +33,7 @@ jobs:
         run: |
           # Create a PKGBUILD that builds from local source
           cat > PKGBUILD.local << 'PKGBUILD_EOF'
-          # Maintainer: carlos-garcia <carlos.garcia83@gmail.com>
+          # Maintainer: carlos-garcia <carlosgarcia83@gmail.com>
           pkgname=piuio2key
           pkgver=${GITHUB_REF_NAME#v}
           pkgrel=1

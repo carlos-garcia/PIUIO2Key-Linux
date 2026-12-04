@@ -1,4 +1,4 @@
-# Maintainer: carlos-garcia <carlos.garcia83@gmail.com>
+# Maintainer: carlos-garcia <carlosgarcia83@gmail.com>
 pkgname=piuio2key
 pkgver=1.2.0
 pkgrel=1
