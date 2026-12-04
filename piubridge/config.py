@@ -24,6 +24,7 @@ DEFAULT_KEYMAP = {
     # Cabinet buttons
     "MAP_CONFIG": "KEY_F1",
     "MAP_SERVICE": "KEY_F2",
+    "MAP_CLEAR": "KEY_F3",
 }
 
 # --- HID packet bit layout (confirmed via hexdump on LXIO v1) ---
@@ -33,7 +34,14 @@ DEFAULT_KEYMAP = {
 # Confirmed mapping from live hardware testing:
 #   Byte 0: P1 sensors, bits 0-4 = UL, UR, CENTER, DL, DR
 #   Byte 4: P2 sensors, bits 0-4 = UL, UR, CENTER, DL, DR
-#   Byte 8: Cabinet, bit 6 = TEST (0xbf), bit 1 = SERVICE (0xfd)
+#   Byte 8: Cabinet, bit 1 = TEST (0xfd), bit 6 = SERVICE (0xbf)
+#
+# The cabinet bits follow the PIU protocol and the Windows io2key build
+# (CONFIG = combined bit 9, SERVICE = bit 14, identical in both backends).
+# Pico clones label their pins the other way round (true-lxio-pico and
+# piuio-pico wire the pin they call "Test" to bit 6), so a Pico's "Test"
+# button arrives as SERVICE. Set SWAP_TEST_SERVICE=true in [options] to
+# follow the Pico's labels instead.
 BIT_LAYOUT = {
     # Player 1: byte 0, bits 0-4
     "MAP_1P_7": (0, 0),   # UL
@@ -48,8 +56,9 @@ BIT_LAYOUT = {
     "MAP_2P_1": (4, 3),   # DL
     "MAP_2P_3": (4, 4),   # DR
     # Cabinet: byte 8
-    "MAP_CONFIG": (8, 6),   # TEST button  - byte 8 goes 0xbf (bit 6 = 0)
-    "MAP_SERVICE": (8, 1),  # SERVICE button - byte 8 goes 0xfd (bit 1 = 0)
+    "MAP_CONFIG": (8, 1),   # TEST button    - byte 8 goes 0xfd (bit 1 = 0)
+    "MAP_SERVICE": (8, 6),  # SERVICE button - byte 8 goes 0xbf (bit 6 = 0)
+    "MAP_CLEAR": (8, 7),    # CLEAR (coin clear) - byte 8 goes 0x7f (bit 7 = 0)
 }
 
 # Known device VID:PID pairs
@@ -58,6 +67,27 @@ KNOWN_DEVICES = {
     (0x0D2F, 0x1010): "PIUIO Button",
     (0x0D2F, 0x1020): "LXIO v1 (Andamiro PIU HID)",
     (0x0D2F, 0x1040): "LXIO v2",
+}
+
+# Canonical input order: bit i of the state passed to the diagnostics window
+# is INPUT_ORDER[i], whichever backend is active and whatever is mapped.
+INPUT_ORDER = list(BIT_LAYOUT)
+
+# Short mode names (diagnostics window), by VID:PID.
+MODE_LABELS = {
+    (0x0547, 0x1002): "PIUIO",
+    (0x0D2F, 0x1010): "PIUIO Button",
+    (0x0D2F, 0x1020): "LXIO v1",
+    (0x0D2F, 0x1040): "LXIO v2",
+    (0xCAFE, 0x4C01): "Keyboard",
+    (0xCAFE, 0x4C02): "Joystick",
+}
+
+# Pico boards (true-lxio-pico) in keyboard / joystick mode. They are standard
+# HID devices the kernel handles itself, so the bridge has nothing to do.
+NATIVE_DEVICES = {
+    (0xCAFE, 0x4C01): "True LXIO Pico (keyboard mode)",
+    (0xCAFE, 0x4C02): "True LXIO Pico (joystick mode)",
 }
 
 # Virtual uinput device identity (shown to the OS as the source of keypresses).
@@ -92,6 +122,7 @@ PIUIO_BIT_LAYOUT = {
     "MAP_2P_3": 20,   # P2 DR
     "MAP_CONFIG":  9,  # TEST
     "MAP_SERVICE": 14, # SERVICE
+    "MAP_CLEAR":   15, # CLEAR (coin clear), same bit as LXIO byte 8 bit 7
 }
 
 # --- PIUIO light output bit positions ---

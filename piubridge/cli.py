@@ -5,8 +5,7 @@ Command-line interface: argument parsing and dispatch to subcommands.
 import argparse
 
 from . import gui
-from .bridge import (run_bridge_lxio, run_bridge_piuio,
-                     run_dump_lxio, run_dump_piuio)
+from .bridge import run_bridge, run_dump_lxio, run_dump_piuio
 from .device import detect_device
 from .keymap import load_keymap, print_keymap
 from .setup_help import SETUP_HELP
@@ -62,7 +61,14 @@ def main():
     # Detect device
     backend, desc = detect_device()
 
+    native_msg = (f"Found {desc}. It sends keys itself, so the bridge is not needed.\n"
+                  "To bridge it, switch the Pico to PIUIO or LXIO mode "
+                  "(hold P1 UL + P2 UL + TEST, then release).")
+
     if args.detect:
+        if backend == "native":
+            print(native_msg)
+            return 0
         if backend:
             print(f"Found {desc} — {backend} mode (direct USB)")
             return 0
@@ -74,6 +80,16 @@ def main():
     if args.show_keymap:
         print_keymap(keymap)
         return 0
+
+    if backend == "native":
+        # Dump and light test talk to a PIUIO/LXIO board directly; there is none.
+        if args.dump or args.test_lights:
+            print(native_msg)
+            return 1
+        # Otherwise start anyway: the bridge stays idle and takes over as soon
+        # as the Pico is switched to a PIUIO/LXIO mode (same as while running).
+        print(native_msg)
+        print("Starting anyway; the bridge waits for a PIUIO/LXIO mode.")
 
     if args.test_lights:
         if not backend:
@@ -137,7 +153,8 @@ def main():
             gui.show_error_dialog("PIU IO Bridge", "\n".join(msg_lines))
         return 1
 
-    print(f"Found {desc} — {backend} mode")
+    if backend != "native":
+        print(f"Found {desc} — {backend} mode")
 
     if args.dump:
         if backend == "piuio":
@@ -159,9 +176,6 @@ def main():
 
     if use_tray:
         print("Starting with system tray icon (use --no-tray to disable)")
-        return gui.run_tray(keymap, args.poll_hz, backend=backend,
-                            reactive_lights=reactive_lights)
+        return gui.run_tray(keymap, args.poll_hz, reactive_lights=reactive_lights)
 
-    if backend == "piuio":
-        return run_bridge_piuio(keymap, args.poll_hz, reactive_lights=reactive_lights)
-    return run_bridge_lxio(keymap, args.poll_hz, reactive_lights=reactive_lights)
+    return run_bridge(keymap, args.poll_hz, reactive_lights=reactive_lights)

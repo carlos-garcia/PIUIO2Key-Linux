@@ -8,7 +8,7 @@ can use the pad natively — no custom game plugins required.
 
 ## Features
 
-- 🎮 **All 12 inputs**: 5 panels per player + TEST / SERVICE cabinet buttons
+- 🎮 **All 13 inputs**: 5 panels per player + TEST / SERVICE / CLEAR cabinet buttons
 - ⚡ **1000 Hz polling** with XOR change detection — no event flooding, true
   10-button simultaneous support (JUMPs, brackets)
 - 🔧 **INI config** for key remapping (same format as the Windows version)
@@ -184,7 +184,26 @@ MAP_2P_3=KEY_KP3
 ; Cabinet
 MAP_CONFIG=KEY_F1    ; TEST
 MAP_SERVICE=KEY_ENTER ; SERVICE
+MAP_CLEAR=KEY_F3     ; CLEAR (coin clear; Pico clones have no clear input)
+
+[options]
+SWAP_TEST_SERVICE=false
 ```
+
+TEST/SERVICE follow the PIU protocol, the same as the Windows io2key build.
+Pico clones ([true-lxio-pico](https://github.com/ckdur/true-lxio-pico),
+[piuio-pico](https://github.com/48productions/piuio-pico)) wire the pin they
+label "Test" to the SERVICE bit. If your TEST and SERVICE buttons come out
+swapped, set `SWAP_TEST_SERVICE=true`.
+
+### true-lxio-pico modes
+
+The bridge follows a true-lxio-pico through its mode switch (hold
+P1 UL + P2 UL + TEST): it notices the board re-attaching as PIUIO, LXIOv1 or
+LXIOv2 and carries on, and it reconnects after an unplug as well. Keys held at
+the moment of the disconnect are released. In keyboard (`cafe:4c01`) or
+joystick (`cafe:4c02`) mode the Pico sends input itself, so the bridge stays
+idle until the board is switched back to a PIUIO/LXIO mode.
 
 Key names use Linux evdev `KEY_*` names. List all:
 

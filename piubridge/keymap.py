@@ -43,6 +43,13 @@ def load_keymap(config_path):
                     keymap[key_upper] = value
                 else:
                     print(f"WARNING: Unknown mapping '{key_upper}' in config, skipping")
+        # Pico clones label TEST/SERVICE the other way round from the protocol
+        # (see BIT_LAYOUT in config.py). Swapping the two keys here applies the
+        # same way to every backend.
+        if cfg.getboolean("options", "SWAP_TEST_SERVICE", fallback=False):
+            keymap["MAP_CONFIG"], keymap["MAP_SERVICE"] = (
+                keymap.get("MAP_SERVICE"), keymap.get("MAP_CONFIG"))
+            print("TEST/SERVICE swapped (SWAP_TEST_SERVICE=true)")
         print(f"Config loaded from: {config_path}")
     else:
         if config_path:
@@ -119,5 +126,6 @@ def print_keymap(keymap):
         print(f"{label}={keymap.get(f'MAP_{pos}', '?')}", end="  ")
     print()
     print(f"Cabinet:   TEST={keymap.get('MAP_CONFIG', '?')}  "
-          f"SERVICE={keymap.get('MAP_SERVICE', '?')}")
+          f"SERVICE={keymap.get('MAP_SERVICE', '?')}  "
+          f"CLEAR={keymap.get('MAP_CLEAR', '?')}")
     print()

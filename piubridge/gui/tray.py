@@ -59,7 +59,8 @@ def _build_keymap_menu(keymap):
         a.setEnabled(False)
         keymap_menu.addAction(a)
     keymap_menu.addSeparator()
-    for name, label in [("MAP_CONFIG", "TEST"), ("MAP_SERVICE", "SERVICE")]:
+    for name, label in [("MAP_CONFIG", "TEST"), ("MAP_SERVICE", "SERVICE"),
+                        ("MAP_CLEAR", "CLEAR")]:
         key_name = keymap.get(name, "?")
         a = QAction(f"{label}: {key_name}")
         a.setEnabled(False)
@@ -67,18 +68,15 @@ def _build_keymap_menu(keymap):
     return keymap_menu
 
 
-def run_tray(keymap, poll_hz, backend="lxio", reactive_lights=False):
+def run_tray(keymap, poll_hz, reactive_lights=False):
     """Run the bridge with a KDE system tray icon."""
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
 
     if not QSystemTrayIcon.isSystemTrayAvailable():
         print("System tray not available, falling back to terminal mode")
-        if backend == "piuio":
-            from ..bridge import run_bridge_piuio
-            return run_bridge_piuio(keymap, poll_hz, reactive_lights=reactive_lights)
-        from ..bridge import run_bridge_lxio
-        return run_bridge_lxio(keymap, poll_hz, reactive_lights=reactive_lights)
+        from ..bridge import run_bridge
+        return run_bridge(keymap, poll_hz, reactive_lights=reactive_lights)
 
     tray = QSystemTrayIcon(make_tray_icon())
     tray.setToolTip("PIU IO Bridge - Starting...")
@@ -90,11 +88,8 @@ def run_tray(keymap, poll_hz, backend="lxio", reactive_lights=False):
     status_action.setEnabled(False)
     menu.addAction(status_action)
 
-    device_label = "PIUIO (direct USB)" if backend == "piuio" else "LXIO (direct USB)"
-    device_action = QAction(f"Device: {device_label}")
-    device_action.setEnabled(False)
-    menu.addAction(device_action)
-
+    # The device can change while running (Pico mode switch), so it is shown
+    # as part of the status line rather than as a fixed menu entry.
     menu.addSeparator()
     menu.addMenu(_build_keymap_menu(keymap))
 
@@ -114,8 +109,7 @@ def run_tray(keymap, poll_hz, backend="lxio", reactive_lights=False):
     tray.show()
 
     # Background worker
-    worker = BridgeWorker(keymap, poll_hz, backend=backend,
-                          reactive_lights=reactive_lights)
+    worker = BridgeWorker(keymap, poll_hz, reactive_lights=reactive_lights)
 
     def on_status(msg):
         status_action.setText(f"Status: {msg}")
@@ -141,6 +135,7 @@ def run_tray(keymap, poll_hz, backend="lxio", reactive_lights=False):
     worker.status_changed.connect(on_status)
     worker.error_occurred.connect(on_error)
     worker.state_updated.connect(diag_window.on_state_updated)
+    worker.mode_changed.connect(diag_window.on_mode_changed)
     exit_action.triggered.connect(on_exit)
     diag_action.triggered.connect(on_diag)
     worker.start()

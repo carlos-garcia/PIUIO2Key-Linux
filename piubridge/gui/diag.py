@@ -7,7 +7,10 @@ Panels light up red when pressed. The layout mirrors the arcade pad:
       CTR
     DL  DR
 
-Plus the TEST and SERVICE cabinet buttons below.
+Plus the TEST, SERVICE and CLEAR cabinet buttons below, and the board's
+current mode in the lower right corner.
+
+Button bit indices are positions in config.INPUT_ORDER.
 """
 
 from PyQt6.QtCore import Qt
@@ -32,6 +35,7 @@ class DiagWindow(QWidget):
     CABINET_BUTTONS = [
         (10, "TEST"),
         (11, "SERVICE"),
+        (12, "CLEAR"),
     ]
 
     COLOR_ACTIVE = QColor(220, 30, 30)
@@ -47,10 +51,16 @@ class DiagWindow(QWidget):
         self.setWindowTitle("PIU IO Bridge - Diagnostics")
         self.setFixedSize(520, 320)
         self._state = 0
+        self._mode = ""
 
     def on_state_updated(self, state):
         """Slot - called by BridgeWorker when a button changes."""
         self._state = state
+        self.update()
+
+    def on_mode_changed(self, mode):
+        """Slot - called by BridgeWorker when the board's mode changes."""
+        self._mode = mode
         self.update()
 
     def paintEvent(self, event):
@@ -97,6 +107,19 @@ class DiagWindow(QWidget):
             x = 30 + i * (cab_w + 20)
             active = bool(self._state & (1 << bit))
             self._draw_button(p, x, cab_y, cab_w, 40, label, active)
+
+        # Current mode, lower right (aligned with the cabinet button row)
+        p.setFont(QFont("sans-serif", 10))
+        p.setPen(self.COLOR_TEXT_INACTIVE)
+        mode_x = 30 + len(self.CABINET_BUTTONS) * (cab_w + 20)
+        mode_w = self.width() - 20 - mode_x
+        p.drawText(mode_x, cab_y, mode_w, 18,
+                   Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, "Mode")
+        p.setFont(QFont("sans-serif", 12, QFont.Weight.Bold))
+        p.setPen(self.COLOR_LABEL)
+        p.drawText(mode_x, cab_y + 18, mode_w, 22,
+                   Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                   self._mode or "No device")
 
         p.end()
 

@@ -20,6 +20,13 @@ LXIO_ENDPOINT_OUT = 0x02
 LXIO_PACKET_SIZE = 16
 LXIO_TIMEOUT = 1000  # ms
 
+# Read timeout when the bridge drives the lamps (write-then-read polling).
+# true-lxio-pico answers each OUT report with one IN report, but deliberately
+# skips a reply after one was collected late (>0.9 ms). A short timeout means a
+# skipped reply costs one cycle instead of a 1 s stall followed by the
+# firmware's own 1 s "host stopped polling" fallback.
+LXIO_POLL_TIMEOUT = 20  # ms
+
 # Mask for P1 (bits 0-4) and P2 (bits 16-20) panel sensors
 PANEL_MASK = 0x001F001F
 
@@ -70,17 +77,20 @@ class LxioDevice:
                 pass
             self.dev = None
 
-    def read(self):
+    def read(self, timeout=LXIO_TIMEOUT):
         """Read one 16-byte input packet from the interrupt IN endpoint.
 
-        Returns a bytes object (16-byte packet), or None on timeout / error.
+        Returns a bytes object (16-byte packet), or None on timeout. A timeout is
+        normal: boards that report only on input changes (true-lxio-pico while
+        the host sends no lamp data) stay silent while nothing is pressed.
+
+        Raises usb.core.USBError for any other failure (unplugged, or a Pico
+        re-enumerating in another mode) so the caller can reconnect.
         """
         try:
-            data = self.dev.read(LXIO_ENDPOINT_IN, LXIO_PACKET_SIZE, LXIO_TIMEOUT)
+            data = self.dev.read(LXIO_ENDPOINT_IN, LXIO_PACKET_SIZE, timeout)
             return bytes(data)
         except usb.core.USBTimeoutError:
-            return None
-        except usb.core.USBError:
             return None
 
     def write_lights(self):
@@ -98,6 +108,8 @@ class LxioDevice:
         """Set light bits based on sensor input state.
 
         Matches Windows: m_iLightData = (m_iInputField & 0x001F001F) << 2
+        Only updates light_data; the caller sends it with write_lights() at the
+        start of the next poll (write-then-read, like the game and Windows).
         """
         if not self.reactive_lights:
             return
@@ -108,7 +120,6 @@ class LxioDevice:
         combined = p1 | (p2 << 16)
         # Shift by 2 to get light bits (same as PIUIO)
         self.light_data = (combined & PANEL_MASK) << 2
-        self.write_lights()
 
     def description(self):
         """Human-readable device description."""
